@@ -110,6 +110,10 @@ jobs:
           psql -v ON_ERROR_STOP=1 -c "SELECT empregos.mcp_descrever_schema();"
           psql -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM empregos.web_usuarios;"
           psql -v ON_ERROR_STOP=1 -f db/030_comprovante_inscrito_verificar.sql
+          psql -v ON_ERROR_STOP=1 -f db/040_dedupe_salvar_vaga_whodb.sql
+          psql -v ON_ERROR_STOP=1 -f db/040_dedupe_salvar_vaga_whodb.sql
+          psql -v ON_ERROR_STOP=1 -f db/040_dedupe_salvar_vaga_verificar.sql
+          psql -v ON_ERROR_STOP=1 -f db/030_comprovante_inscrito_verificar.sql
 
   schema-migrator:
     runs-on: ubuntu-latest
@@ -150,6 +154,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -c "INSERT INTO empregos.vagas(fonte,url,url_canonica,empresa,cargo) VALUES ('CI','https://example.org/job','https://example.org/job','Example','CI test');"
           psql -v ON_ERROR_STOP=1 -c "SELECT version,origin FROM empregos.schema_migrations ORDER BY version;"
           test "$(psql -At -c "SELECT count(*) FROM empregos.schema_migrations WHERE version='comprovante_inscrito'")" = "1"
+          test "$(psql -At -c "SELECT count(*) FROM empregos.schema_migrations WHERE version='dedupe_salvar_vaga'")" = "1"
+          test "$(psql -At -c "SELECT empregos.mcp_descrever_schema() ->> 'versao_documentacao'")" = "2.2"
       - name: Reexecutar sem apagar a vaga
         run: |
           python migrator/ensure.py
@@ -176,5 +182,8 @@ jobs:
           test "$(psql -At -c "SELECT to_regclass('empregos.web_sessoes') IS NOT NULL")" = "t"
           test "$(psql -At -c "SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='empregos.vagas_status_hist'::regclass AND pg_get_constraintdef(oid) LIKE '%DISPONIBILIDADE%')")" = "t"
           test "$(psql -At -c "SELECT strpos(pg_get_functiondef('empregos.mcp_atualizar_status(jsonb)'::regprocedure), 'COMPROVANTE_REGISTRADO') > 0")" = "t"
+          test "$(psql -At -c "SELECT strpos(pg_get_functiondef('empregos.mcp_salvar_vaga(jsonb)'::regprocedure), 'DEDUPE_V2') > 0")" = "t"
+          test "$(psql -At -c "SELECT empregos.mcp_descrever_schema() ->> 'versao_documentacao'")" = "2.2"
+          psql -v ON_ERROR_STOP=1 -f db/040_dedupe_salvar_vaga_verificar.sql
           psql -v ON_ERROR_STOP=1 -f db/030_comprovante_inscrito_verificar.sql
           psql -v ON_ERROR_STOP=1 -c "SELECT version, origin FROM empregos.schema_migrations ORDER BY version;"

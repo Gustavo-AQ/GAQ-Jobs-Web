@@ -650,9 +650,13 @@ BEGIN
     RAISE EXCEPTION 'FALHA: mudanca para EM_PROCESSO alterou comprovante ou observacoes';
   END IF;
 
+  -- 040 sobe a versao para 2.2 e mantem o texto do comprovante.
   IF pg_catalog.strpos(empregos.mcp_descrever_schema()::text, 'COMPROVANTE_REGISTRADO') = 0
      OR pg_catalog.strpos(empregos.mcp_descrever_schema()::text, 'COMPROVANTE_JA_EXISTENTE') = 0
-     OR pg_catalog.strpos(empregos.mcp_descrever_schema()::text, '"versao_documentacao": "2.1"') = 0 THEN
+     OR (
+       pg_catalog.strpos(empregos.mcp_descrever_schema()::text, '"versao_documentacao": "2.1"') = 0
+       AND pg_catalog.strpos(empregos.mcp_descrever_schema()::text, '"versao_documentacao": "2.2"') = 0
+     ) THEN
     RAISE EXCEPTION 'FALHA: descrever_schema nao publica a regra nova do comprovante';
   END IF;
   IF pg_catalog.strpos(
