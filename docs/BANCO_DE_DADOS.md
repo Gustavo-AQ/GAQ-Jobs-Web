@@ -32,7 +32,8 @@ Ordem de execução completa:
 2. `db/010_dictionary_whodb.sql` — adiciona comentários sobre tabelas/colunas e a função `mcp_descrever_schema`.
 3. `db/020_status_v2_whodb.sql` — amplia auditoria e regras de atualização; **substitui** a implementação inicial da função `mcp_atualizar_status`.
 4. `db/030_comprovante_inscrito_whodb.sql` — permite preencher `comprovante_inscricao` vazio em candidatura que já está `INSCRITO` e recusa a troca quando o texto já existe. Substitui de novo `mcp_atualizar_status` e a regra publicada por `mcp_descrever_schema`.
-5. `db/001_auth_whodb.sql` — cria tabelas de autenticação, role da aplicação web e privilégios específicos.
+5. `db/040_dedupe_salvar_vaga_whodb.sql` — corrige a deduplicação de `mcp_salvar_vaga`. Com `id_externo`, a identidade passa a ser `(fonte, id_externo)`. Sem `id_externo`, a mesma URL só atualiza se cargo e empresa normalizados coincidirem; senão a função devolve `CONFLITO_URL` e não grava. Exige a migração 030 já aplicada, porque republica `mcp_descrever_schema` na versão 2.2.
+6. `db/001_auth_whodb.sql` — cria tabelas de autenticação, role da aplicação web e privilégios específicos.
 
 Em um banco já utilizado com vagas, **não** execute novamente a cadeia completa de maneira indiscriminada; faça backup e avalie cada migração. Os scripts usam `IF NOT EXISTS` em várias tabelas, mas também recriam funções e triggers. Para instalar somente autenticação web numa instância com as tabelas de vagas corretas, execute apenas `001_auth_whodb.sql`.
 
@@ -57,7 +58,18 @@ Registro central da oportunidade; chave primária `id BIGINT GENERATED ALWAYS AS
 | `empresa` | TEXT, obrigatório | Empresa anunciante |
 | `cargo` | TEXT, obrigatório | Título da vaga |
 
-Regras: `url_canonica` é única. Existe índice único parcial em `(fonte,id_externo)` quando `id_externo` não é nulo. A função `mcp_salvar_vaga` procura primeiro uma vaga já registrada pela URL canônica ou identificador externo; a nova coleta não deve apagar dados pessoais/status existentes. O banco remove fragmentos e barras finais da URL canônica, mas o agente precisa remover parâmetros de rastreamento quando aplicável.
+Regras, depois de `040_dedupe_salvar_vaga_whodb.sql`: `url_canonica` continua única. Existe índice único parcial em `(fonte, id_externo)` quando `id_externo` não é nulo.
+
+Na entrada, o banco ainda tira o fragmento `#` do portal e as barras finais. O agente continua responsável por tirar parâmetros de rastreamento (`utm_*`, `gclid` e semelhantes). Portais de página única, como o Senior X, colocam a rota da vaga depois de `#`. Sem o tratamento abaixo, todas as vagas desse portal caíam na mesma `url_canonica` e a gravação seguinte substituía descrição, habilidades, lacunas, aderência e prazo da vaga errada.
+
+- Com `id_externo`, a identidade é `(fonte, id_externo)`, comparado depois do `btrim`, do mesmo jeito que o índice único. Outro `id_externo` é sempre outra vaga, mesmo que a URL base seja a mesma. Se essa URL base já está ocupada, a linha nova grava `url_canonica` como `base#id=<id_externo>`. O sufixo é desambiguação interna, não a rota do portal. Se esse sufixo também já existir (outro `fonte` com o mesmo id), a função usa `base#id=<id_externo>&fonte=<fonte>`.
+- Uma linha antiga, sem `id_externo`, da mesma fonte, na mesma URL e com o mesmo cargo normalizado, é adotada: a ação volta `ADOTADA` e o `id_externo` é preenchido. Cargo, empresa, status e `observacoes` não são trocados. Empresa diferente não impede essa adoção.
+- Sem `id_externo`, a URL só atualiza a vaga existente se o cargo **e** a empresa normalizados coincidirem. Caso contrário a função devolve `ok=false`, `acao=CONFLITO_URL` e `erro=CONFLITO_URL`, e não grava nada: nem descrição, nem `ultima_verificacao`.
+- A normalização usada na comparação é `empregos.fn_norm_texto`: corta espaços, ignora caixa e acentos comuns do português e junta espaços internos. Não remove pontuação. `Consultor(a) CO - Pleno` e `Consultor(a) CO - Pleno (AMS)` continuam cargos diferentes.
+- No retorno, `campos_alterados` lista só o conteúdo que mudou nesta chamada (`id_externo`, `descricao`, `aderencia`, `score_prefiltro`, `habilidades_pedidas`, `o_que_falta`, `salario_min`, `salario_max`, `prazo`, `data_publicacao`). Num cadastro novo o array vem vazio. `anuncio_similar_ids` lista outras vagas da mesma URL base (no máximo 50): é outra requisição, não uma duplicata. `possivel_duplicata_id` continua sendo apenas outra vaga com o mesmo hash de texto.
+- A atualização de uma vaga já identificada não mexe em cargo, empresa, URL, `url_canonica`, fonte, status, `observacoes` nem `comprovante_inscricao`.
+
+A migração 040 não reescreve vagas que já estão no banco e não cria histórico de campos.
 
 ### Classificação, requisitos e remuneração
 
@@ -172,30 +184,43 @@ O **painel web** tem outra autorização: um usuário autenticado `ADMIN` pode a
 
 | Função | Operação | Observação |
 |---|---|---|
-| `empregos.mcp_salvar_vaga(jsonb)` | Insere ou reencontra vagas | Obrigatórios: `fonte`, `url`, `empresa`, `cargo`; JSON até 250.000 caracteres |
+| `empregos.mcp_salvar_vaga(jsonb)` | Insere, reencontra, adota legado ou recusa com `CONFLITO_URL` | Obrigatórios: `fonte`, `url`, `empresa`, `cargo`; JSON até 250.000 caracteres. Versão vigente após `040_dedupe_salvar_vaga_whodb.sql` |
 | `empregos.mcp_consultar_vagas(jsonb)` | Consulta com filtros | Limite entre 1 e 50 registros por chamada, deslocamento até 10.000 |
 | `empregos.mcp_atualizar_status(jsonb)` | Atualiza um status ou preenche comprovante vazio | Versão vigente após executar `030_comprovante_inscrito_whodb.sql` |
-| `empregos.mcp_descrever_schema()` | Descreve metadados | Consulta de leitura de estrutura e comentários das tabelas de vagas |
+| `empregos.mcp_descrever_schema()` | Descreve metadados | Versão de documentação `2.2` depois da migração 040. Leitura de estrutura e comentários das tabelas de vagas |
 
 O agente usa essas quatro funções por ferramentas PostgreSQL no workflow n8n. A função `mcp_descrever_schema()` expõe apenas as tabelas de **vagas e histórico**, não as tabelas privadas da autenticação.
 
-**Nota de manutenção:** os comentários de `010_dictionary_whodb.sql` descrevem o comportamento inicial. A migração `020_status_v2_whodb.sql` substitui a implementação de status, e `030_comprovante_inscrito_whodb.sql` substitui de novo a função e o texto da ferramenta `atualizar_status_vaga` em `mcp_descrever_schema()`. Em caso de divergência, prevalece o SQL da migração `030`.
+Ações de `mcp_salvar_vaga` que o chamador precisa tratar:
+
+| `ok` | `acao` | Efeito |
+|---|---|---|
+| `true` | `CADASTRADA` | Linha nova. Se a URL base já existia e veio `id_externo`, `url_canonica` no retorno traz o sufixo `#id=` |
+| `true` | `REENCONTRADA` | Mesma vaga, atualizada. `campos_alterados` diz o que mudou; array vazio significa que o conteúdo enviado já era o gravado |
+| `true` | `ADOTADA` | Linha antiga sem `id_externo` recebeu o id. `id_externo` aparece em `campos_alterados` |
+| `false` | `CONFLITO_URL` | Nada foi gravado. `vaga_id` é a vaga que já ocupa a URL. É preciso reenviar com o `id_externo` certo, ou escolher outra vaga. Não repetir o mesmo JSON |
+
+`anuncio_similar_ids` não autoriza fundir vagas. `possivel_duplicata_id` também não: os dois campos são informativos.
+
+**Nota de manutenção:** os comentários de `010_dictionary_whodb.sql` descrevem o comportamento inicial. A migração `020_status_v2_whodb.sql` substitui a implementação de status, e `030_comprovante_inscrito_whodb.sql` substitui de novo a função e o texto da ferramenta `atualizar_status_vaga`. A migração `040_dedupe_salvar_vaga_whodb.sql` substitui `mcp_salvar_vaga` e republica `mcp_descrever_schema` na versão 2.2, mantendo o texto do comprovante. Em caso de divergência sobre status ou comprovante, prevalece o SQL da migração `030`. Sobre deduplicação e o texto de `salvar_vaga`, prevalece o SQL da migração `040`.
 
 ### Aplicar em um banco que já está em produção
 
-O `compose.yaml` da Oracle não executa o migrador. Com backup feito e conectado ao database `gaq` como administrador (WhoDB ou `psql`), execute só este arquivo:
+O `compose.yaml` da Oracle não executa o migrador. Com backup feito e conectado ao database `gaq` como administrador (WhoDB ou `psql`), aplique as migrações que ainda faltam, nesta ordem:
 
 ```bash
 psql -v ON_ERROR_STOP=1 -d gaq -f db/030_comprovante_inscrito_whodb.sql
+psql -v ON_ERROR_STOP=1 -d gaq -f db/040_dedupe_salvar_vaga_whodb.sql
 ```
 
-No WhoDB, cole o conteúdo do arquivo numa única execução. O script é idempotente (`CREATE OR REPLACE`) e não apaga vagas. A conferência abaixo abre uma transação, exercita a regra e termina com `ROLLBACK`:
+No WhoDB, cole o conteúdo de cada arquivo numa execução separada. Os dois scripts são idempotentes (`CREATE OR REPLACE`) e não apagam vagas. O `040` não corrige a vaga 101 nem nenhuma outra linha já gravada: a próxima coleta é que passa a criar a vaga nova em vez de sobrescrever. A conferência abre uma transação, exercita a regra e termina com `ROLLBACK`:
 
 ```bash
 psql -v ON_ERROR_STOP=1 -d gaq -f db/030_comprovante_inscrito_verificar.sql
+psql -v ON_ERROR_STOP=1 -d gaq -f db/040_dedupe_salvar_vaga_verificar.sql
 ```
 
-Instalações que usam `compose.managed.yaml` ou `compose.standalone.yaml` recebem o arquivo na próxima execução explícita do serviço `migrate`. Reimportar o workflow n8n atualiza o texto de ajuda da ferramenta; a regra efetiva está no PostgreSQL e em `descrever_banco` depois da migração.
+Instalações que usam `compose.managed.yaml` ou `compose.standalone.yaml` recebem os arquivos na próxima execução explícita do serviço `migrate`. Reimportar o workflow `n8n/GAQ_Jobs_MCP_importar.json` atualiza o texto de ajuda de `salvar_vaga`; a regra efetiva está no PostgreSQL e em `descrever_banco` depois da migração 040. O chamador que receber `CONFLITO_URL` não deve tratar a resposta como vaga salva.
 
 ## 7. Usuários e privilégios
 
@@ -259,4 +284,5 @@ Nunca coloque senhas, `DATABASE_URL`, tokens MCP ou hashes de sessão nos arquiv
 - [SQL de criação](../db/000_jobs_whodb.sql)
 - [Migração v2](../db/020_status_v2_whodb.sql)
 - [Comprovante em vaga já INSCRITO](../db/030_comprovante_inscrito_whodb.sql)
+- [Deduplicação de salvar vaga](../db/040_dedupe_salvar_vaga_whodb.sql)
 - [SQL de autenticação](../db/001_auth_whodb.sql)

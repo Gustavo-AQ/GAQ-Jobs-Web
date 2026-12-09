@@ -89,6 +89,7 @@ erDiagram
 - `WEB_LOGIN_TENTATIVAS` não possui FK para `WEB_USUARIOS`. O campo `email` é apenas texto para registrar tentativas, inclusive de contas inexistentes.
 - Também **não há FK** entre contas web e vagas ou histórico. O autor da mudança fica como texto em `vagas_status_hist.alterado_por`.
 - `UK` é a unicidade. O `email` web é único via índice `lower(email)`; `url_canonica` tem UNIQUE. Existe ainda um índice único **parcial** em `vagas(fonte,id_externo)` quando `id_externo` não é nulo; índices parciais não são expressos pelo diagrama ER.
+- Quando `id_externo` vem preenchido, a identidade da vaga é esse par `(fonte, id_externo)`, não a URL. Várias requisições podem compartilhar a URL base de um portal de página única. A primeira fica com a `url_canonica` base; as seguintes gravam `base#id=<id_externo>`, que continua sendo um único valor na coluna. Isso não é uma segunda coluna nem uma chave estrangeira. A migração `040_dedupe_salvar_vaga_whodb.sql` faz essa distinção dentro de `mcp_salvar_vaga` e não cria tabela de histórico de campos.
 
 ## Diagrama funcional (sem implicar chaves estrangeiras)
 
@@ -116,6 +117,6 @@ Os diagramas não substituem `CHECK`, `UNIQUE`, `NOT NULL`, triggers nem permiss
 - Controle de login via `web_usuarios`, sessão com hash em `web_sessoes` e proteção contra repetição de tentativas em `web_login_tentativas`.
 - Campos financeiros e de aderência sujeitos a validações; diferentes colunas podem ser opcionais.
 
-Para os tipos, regras, funções e limitações completas, consulte [BANCO_DE_DADOS.md](BANCO_DE_DADOS.md). Os scripts SQL [000](../db/000_jobs_whodb.sql), [020](../db/020_status_v2_whodb.sql), [030](../db/030_comprovante_inscrito_whodb.sql) e [001](../db/001_auth_whodb.sql) são as fontes de implementação.
+Para os tipos, regras, funções e limitações completas, consulte [BANCO_DE_DADOS.md](BANCO_DE_DADOS.md). Os scripts SQL [000](../db/000_jobs_whodb.sql), [020](../db/020_status_v2_whodb.sql), [030](../db/030_comprovante_inscrito_whodb.sql), [040](../db/040_dedupe_salvar_vaga_whodb.sql) e [001](../db/001_auth_whodb.sql) são as fontes de implementação.
 
 > O Mermaid é renderizado diretamente pelo GitHub; não é necessário manter imagens estáticas.

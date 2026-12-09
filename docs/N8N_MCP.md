@@ -25,6 +25,19 @@ Todas utilizam o PostgreSQL gaq por meio do usuário gaq_jobs_grok.
 
 O workflow usa o MCP Server Trigger typeVersion 2, necessário para Streamable HTTP. Seu n8n precisa suportar essa versão.
 
+## salvar_vaga e URL repetida
+
+`salvar_vaga` chama `empregos.mcp_salvar_vaga(jsonb)`. A identidade da vaga, quando o portal informa um id, é `fonte` + `id_externo`. Não é a URL.
+
+Portais de página única (a rota da vaga fica depois de `#`, como o Senior X da NTT DATA) compartilham a mesma URL base depois que o banco remove o fragmento. Sem `id_externo`, ou com a URL ganhando da identidade, uma vaga nova substituía descrição, habilidades, lacunas, aderência e prazo de outra requisição. A regra nova evita isso:
+
+- Envie `id_externo` sempre que o anúncio tiver um. Outro id na mesma URL cria outra vaga. A `url_canonica` devolvida pode ser `base#id=<id_externo>`. Use esse valor, não assuma que a canônica é só a URL sem `#`.
+- Se a resposta vier com `ok=false` e `acao=CONFLITO_URL`, nada foi gravado. A URL já pertence a outra vaga, este JSON não tem `id_externo`, e o cargo ou a empresa normalizados não coincidem. Não reenvie o mesmo JSON. Busque o id no portal ou trate como conflito para o usuário decidir.
+- `ADOTADA` significa que uma linha antiga, sem `id_externo`, recebeu o id. Não é uma vaga nova.
+- `campos_alterados` lista o que esta chamada mudou. `anuncio_similar_ids` são outras requisições na mesma URL base. `possivel_duplicata_id` é só um aviso de texto parecido (mesmo hash). Nenhum dos dois funde vagas.
+
+Reimportar este workflow só atualiza a descrição mostrada ao modelo. A regra passa a valer quando `db/040_dedupe_salvar_vaga_whodb.sql` é aplicada no database `gaq`, depois da migração 030. O comando e a conferência estão em [BANCO_DE_DADOS.md](BANCO_DE_DADOS.md).
+
 ## Controle de alterações
 
 A função de status v2 exige justificativa para mudanças sensíveis com origem `PEDIDO_USUARIO` ou `EMAIL`. O PostgreSQL não verifica sozinho a mensagem real no Gmail. Para segurança independente, é necessário um fluxo de validação com credenciais Gmail próprias no n8n.

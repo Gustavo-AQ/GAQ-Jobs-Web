@@ -5,7 +5,7 @@
       "parameters": {
         "path": "gaq-jobs-web-v1",
         "authentication": "bearerAuth",
-        "instructions": "GAQ Jobs: antes de gravar consulte vagas e documentacao. Nunca invente informacoes, candidaturas, emails ou comprovantes. Os status sensiveis exigem pedido explicito do usuario ou email relacionado realmente consultado. As evidencias relatadas pelo agente nao sao verificacao independente do Gmail. Respeite permissoes do banco."
+        "instructions": "GAQ Jobs: antes de gravar consulte vagas e documentacao. Nunca invente informacoes, candidaturas, emails ou comprovantes. Ao salvar vaga, envie id_externo do portal quando existir. Se salvar_vaga retornar CONFLITO_URL, nada foi gravado: a URL ja e de outra vaga e falta id_externo para distinguir. Os status sensiveis exigem pedido explicito do usuario ou email relacionado realmente consultado. As evidencias relatadas pelo agente nao sao verificacao independente do Gmail. Respeite permissoes do banco."
       },
       "id": "7732246f-ecaa-4dd0-99b5-390d4d2a7a4d",
       "name": "GAQ Jobs - MCP Server Trigger",
@@ -22,10 +22,10 @@
         "operation": "executeQuery",
         "query": "SELECT empregos.mcp_salvar_vaga($1::jsonb) AS resultado;",
         "options": {
-          "queryReplacement": "={{ [ $fromAI('vaga_json', 'JSON em UMA string valida: fonte,url,empresa,cargo obrigatorios; preencha os campos conhecidos sem inventar dados.', 'string') ] }}"
+          "queryReplacement": "={{ [ $fromAI('vaga_json', 'JSON em UMA string valida: fonte,url,empresa,cargo obrigatorios; id_externo quando o portal tiver id da vaga. Se o retorno for CONFLITO_URL, nada foi gravado: nao reenvie sem id_externo.', 'string') ] }}"
         },
         "descriptionType": "manual",
-        "toolDescription": "Salva uma vaga ou reencontra duplicata. Exige JSON string com fonte, url, empresa, cargo; opcionais: id_externo, url_canonica, descricao, nivel, modelo (REMOTO|HIBRIDO|PRESENCIAL|NAO_INFORMADO), cidade, uf, pais, tipo_contrato, salario_min, salario_max, moeda, aderencia (0-100), score_prefiltro (0-100), habilidades_pedidas, o_que_falta, como_candidatar, prazo (AAAA-MM-DD), data_publicacao (AAAA-MM-DD). Nao inclui status: banco inicia NOVA. Retorno tem vaga_id. Antes de anunciar vaga, use consultar_vagas para verificar existencia."
+        "toolDescription": "Salva uma vaga, reencontra a mesma vaga ou recusa com CONFLITO_URL. Exige JSON string com fonte, url, empresa, cargo. Envie id_externo sempre que o portal tiver id da requisicao: junto com fonte, ele e a identidade. Outro id_externo na mesma URL cria outra vaga; a url_canonica pode ganhar o sufixo #id=<id_externo> porque portais de pagina unica (rota depois de #) compartilham a URL base. Sem id_externo, a funcao so atualiza se cargo e empresa normalizados forem os mesmos; se diferirem, retorna ok=false e acao CONFLITO_URL e nao grava nada. Nao repita o cadastro sem id_externo. Linha antiga sem id_externo, da mesma fonte e com o mesmo cargo normalizado, pode ser adotada (acao ADOTADA). Opcionais: url_canonica, descricao, nivel, modelo (REMOTO|HIBRIDO|PRESENCIAL|NAO_INFORMADO), cidade, uf, pais, tipo_contrato, salario_min, salario_max, moeda, aderencia (0-100), score_prefiltro (0-100), habilidades_pedidas, o_que_falta, como_candidatar, prazo (AAAA-MM-DD), data_publicacao (AAAA-MM-DD). Nao inclui status: banco inicia NOVA. Retorno: vaga_id, acao, url_canonica, campos_alterados (o que mudou nesta atualizacao) e anuncio_similar_ids (outras requisicoes na mesma URL base; nao e duplicata). possivel_duplicata_id e so outra vaga com o mesmo hash de texto. Antes de anunciar vaga nova, use consultar_vagas."
       },
       "id": "4c2d895b-b981-4c55-9d4a-34901c5b4182",
       "name": "salvar_vaga",

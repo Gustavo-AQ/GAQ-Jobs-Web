@@ -24,6 +24,7 @@ SCRIPTS = {
     "dictionary": "010_dictionary_whodb.sql",
     "status_v2": "020_status_v2_whodb.sql",
     "comprovante_inscrito": "030_comprovante_inscrito_whodb.sql",
+    "dedupe_salvar_vaga": "040_dedupe_salvar_vaga_whodb.sql",
     "auth": "001_auth_whodb.sql",
 }
 BASE_TABLES = {"vagas", "vagas_status_hist"}
@@ -103,6 +104,8 @@ PROCEDURES = (
     "empregos.mcp_atualizar_status(jsonb)",
     "empregos.mcp_descrever_schema()",
     "empregos.fn_auditar_status()",
+    "empregos.fn_norm_texto(text)",
+    "empregos.fn_fragmento_seguro(text)",
 )
 
 
@@ -163,6 +166,26 @@ def comprovante_ready(conn):
             "COMPROVANTE_JA_EXISTENTE" in status_fn)
 
 
+def dedupe_ready(conn):
+    """True quando salvar_vaga trata id_externo como identidade e publica CONFLITO_URL."""
+    salvar = scalar(conn, """
+        SELECT COALESCE((
+            SELECT pg_get_functiondef(to_regprocedure('empregos.mcp_salvar_vaga(jsonb)'))
+            WHERE to_regprocedure('empregos.mcp_salvar_vaga(jsonb)') IS NOT NULL
+        ), '')""")
+    schema = scalar(conn, """
+        SELECT COALESCE((
+            SELECT pg_get_functiondef(to_regprocedure('empregos.mcp_descrever_schema()'))
+            WHERE to_regprocedure('empregos.mcp_descrever_schema()') IS NOT NULL
+        ), '')""")
+    return ("DEDUPE_V2" in salvar and
+            "CONFLITO_URL" in salvar and
+            "CONFLITO_URL" in schema and
+            "'versao_documentacao', '2.2'" in schema and
+            scalar(conn, "SELECT to_regprocedure('empregos.fn_norm_texto(text)')") is not None and
+            scalar(conn, "SELECT to_regprocedure('empregos.fn_fragmento_seguro(text)')") is not None)
+
+
 def verify_columns(conn, names):
     for table in names:
         rows = conn.execute("""
@@ -220,6 +243,8 @@ def verify(conn):
         raise SchemaProblem("Migração de status v2 ausente ou incompleta.")
     if not comprovante_ready(conn):
         raise SchemaProblem("Migração de comprovante em vaga já INSCRITO ausente ou incompleta.")
+    if not dedupe_ready(conn):
+        raise SchemaProblem("Migração de deduplicação de mcp_salvar_vaga ausente ou incompleta.")
     for role in ("gaq_jobs_web", "gaq_jobs_grok"):
         if not role_exists(conn, role):
             raise SchemaProblem(f"Role ausente: {role}.")
@@ -298,7 +323,7 @@ def main():
                     )
                 if mode == "check":
                     raise SchemaProblem("Schema GAQ Jobs ainda não instalado (modo check).")
-                for key in ("base", "dictionary", "status_v2", "comprovante_inscrito", "auth"):
+                for key in ("base", "dictionary", "status_v2", "comprovante_inscrito", "dedupe_salvar_vaga", "auth"):
                     apply_sql(conn, key)
                     applied.append(key)
             else:
@@ -321,6 +346,13 @@ def main():
                         )
                     apply_sql(conn, "comprovante_inscrito")
                     applied.append("comprovante_inscrito")
+                if not dedupe_ready(conn):
+                    if mode == "check":
+                        raise SchemaProblem(
+                            "Migração de deduplicação de mcp_salvar_vaga necessária (modo check)."
+                        )
+                    apply_sql(conn, "dedupe_salvar_vaga")
+                    applied.append("dedupe_salvar_vaga")
 
                 existing_web = current_tables & WEB_TABLES
                 needs_auth = (existing_web != WEB_TABLES or
