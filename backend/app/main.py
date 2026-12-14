@@ -22,6 +22,7 @@ Status = Literal[
     "ENTREVISTA", "TESTE_TECNICO", "OFERTA", "REPROVADO", "CONTRATADO",
 ]
 Model = Literal["REMOTO", "HIBRIDO", "PRESENCIAL", "NAO_INFORMADO"]
+Availability = Literal["ATIVA", "EXPIRADA", "DESCONHECIDA"]
 Category = Literal["all", "new", "applied"]
 Sort = Literal["recent", "oldest", "score", "cargo"]
 
@@ -173,7 +174,8 @@ def resumo(user=Depends(current_user)):
     return dict(row)
 
 
-def job_clauses(termo, modelo, contrato, aderencia_min, inicio, fim, categoria):
+def job_clauses(termo, modelo, contrato, aderencia_min, inicio, fim, categoria,
+                disponibilidade=None):
     clauses, params = [], {}
     if termo:
         clauses.append("(cargo ILIKE :termo OR empresa ILIKE :termo OR fonte ILIKE :termo OR coalesce(habilidades_pedidas,'') ILIKE :termo OR coalesce(descricao,'') ILIKE :termo)")
@@ -184,6 +186,9 @@ def job_clauses(termo, modelo, contrato, aderencia_min, inicio, fim, categoria):
     if contrato:
         clauses.append("upper(tipo_contrato)=:contrato")
         params["contrato"] = contrato.upper()
+    if disponibilidade:
+        clauses.append("status_disponibilidade=:disponibilidade")
+        params["disponibilidade"] = disponibilidade
     if aderencia_min is not None:
         clauses.append("aderencia>=:aderencia_min")
         params["aderencia_min"] = aderencia_min
@@ -205,6 +210,7 @@ def vagas(
     termo: str = Query("", max_length=150),
     modelo: Model | None = None,
     contrato: str | None = Query(None, max_length=40),
+    disponibilidade: Availability | None = None,
     aderencia_min: int | None = Query(None, ge=0, le=100),
     inicio: date | None = None, fim: date | None = None,
     categoria: Category = "all", ordenar: Sort = "recent",
@@ -214,7 +220,8 @@ def vagas(
 ):
     if inicio and fim and inicio > fim:
         raise HTTPException(422, "Data inicial maior que a final")
-    where, params = job_clauses(termo.strip(), modelo, contrato, aderencia_min, inicio, fim, categoria)
+    where, params = job_clauses(termo.strip(), modelo, contrato, aderencia_min, inicio, fim, categoria,
+                                 disponibilidade)
     ordering = {
         "recent": "primeira_coleta DESC,id DESC",
         "oldest": "primeira_coleta ASC,id ASC",

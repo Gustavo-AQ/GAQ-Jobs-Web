@@ -76,6 +76,7 @@ export default function App() {
   const [term,setTerm]=useState('')
   const [model,setModel]=useState('')
   const [contract,setContract]=useState('')
+  const [availability,setAvailability]=useState('')
   const [minScore,setMinScore]=useState(0)
   const [period,setPeriod]=useState('all')
   const [start,setStart]=useState('')
@@ -119,6 +120,7 @@ export default function App() {
     if(term.trim())p.set('termo',term.trim())
     if(model)p.set('modelo',model)
     if(contract)p.set('contrato',contract)
+    if(availability)p.set('disponibilidade',availability)
     if(minScore>0)p.set('aderencia_min',String(minScore))
     const init=period==='custom' ? start : period==='all' ? '' : daysAgo(Number(period))
     const finish=period==='custom' ? end : ''
@@ -136,7 +138,7 @@ export default function App() {
         .finally(()=>{if(active)setLoading(false)})
     },250)
     return ()=>{active=false;clearTimeout(timer)}
-  },[auth,tab,sort,page,term,model,contract,minScore,period,start,end,reload])
+  },[auth,tab,sort,page,term,model,contract,availability,minScore,period,start,end,reload])
 
   useEffect(()=>{
     if (!auth || selectedId===null) {setDetail(null);setHistory([]);return}
@@ -156,7 +158,7 @@ export default function App() {
     setter(value);setPage(0)
   }
   function reset() {
-    setTerm('');setModel('');setContract('');setMinScore(0)
+    setTerm('');setModel('');setContract('');setAvailability('');setMinScore(0)
     setPeriod('all');setStart('');setEnd('');setSort('recent');setPage(0)
   }
   async function save() {
@@ -230,6 +232,10 @@ export default function App() {
             <option value="">Todos</option><option value="CLT">CLT</option><option value="PJ">PJ</option>
             <option value="ESTAGIO">Estágio</option><option value="TRAINEE">Trainee</option>
             <option value="TEMPORARIO">Temporário</option>
+          </select></label>
+          <label>Status da vaga<select value={availability} onChange={e=>filterChanged(setAvailability,e.target.value)}>
+            <option value="">Todos</option><option value="ATIVA">Ativa</option>
+            <option value="EXPIRADA">Expirada</option><option value="DESCONHECIDA">Desconhecido</option>
           </select></label>
           <label>Aderência mínima<div className="range">
             <input type="range" min="0" max="100" step="5" value={minScore} onChange={e=>{setMinScore(Number(e.target.value));setPage(0)}} />

@@ -14,3 +14,9 @@ def test_filters_with_parameters():
 def test_empty_filters():
     sql, params = job_clauses("", None, None, None, None, None, "all")
     assert sql == "" and params == {}
+
+
+def test_availability_filter():
+    sql, params = job_clauses("", None, None, None, None, None, "all", "ATIVA")
+    assert "status_disponibilidade=:disponibilidade" in sql
+    assert params["disponibilidade"] == "ATIVA"
