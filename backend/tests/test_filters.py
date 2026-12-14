@@ -27,3 +27,9 @@ def test_application_status_filter():
     sql, params = job_clauses("", None, None, None, None, None, "all", None, "INSCRITO")
     assert "status_candidatura=:status_candidatura" in sql
     assert params["status_candidatura"] == "INSCRITO"
+
+
+def test_expired_category_matches_summary_bucket():
+    sql, _ = job_clauses("", None, None, None, None, None, "expired")
+    assert "status_disponibilidade='EXPIRADA'" in sql
+    assert "'NAO_AVALIADA','INTERESSE'" in sql

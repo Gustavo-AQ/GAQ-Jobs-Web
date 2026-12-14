@@ -1,5 +1,5 @@
 export type Status = 'NAO_AVALIADA' | 'INTERESSE' | 'DESCARTADA' | 'INSCRITO' | 'EM_PROCESSO' | 'ENTREVISTA' | 'TESTE_TECNICO' | 'OFERTA' | 'REPROVADO' | 'CONTRATADO'
-export type Categoria = 'all' | 'new' | 'applied'
+export type Categoria = 'all' | 'new' | 'applied' | 'expired'
 
 export interface Usuario { id:number; email:string; papel:'ADMIN'|'LEITURA' }
 export interface Auth { usuario:Usuario; csrf_token:string }

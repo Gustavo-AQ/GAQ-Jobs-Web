@@ -23,7 +23,7 @@ Status = Literal[
 ]
 Model = Literal["REMOTO", "HIBRIDO", "PRESENCIAL", "NAO_INFORMADO"]
 Availability = Literal["ATIVA", "EXPIRADA", "DESCONHECIDA"]
-Category = Literal["all", "new", "applied"]
+Category = Literal["all", "new", "applied", "expired"]
 Sort = Literal["recent", "oldest", "score", "cargo"]
 
 
@@ -211,6 +211,9 @@ def job_clauses(termo, modelo, contrato, aderencia_min, inicio, fim, categoria,
     if categoria == "new":
         clauses.append("status_candidatura IN ('NAO_AVALIADA','INTERESSE') "
                        "AND status_disponibilidade<>'EXPIRADA'")
+    if categoria == "expired":
+        clauses.append("status_candidatura IN ('NAO_AVALIADA','INTERESSE') "
+                       "AND status_disponibilidade='EXPIRADA'")
     if categoria == "applied":
         clauses.append("status_candidatura IN ('INSCRITO','EM_PROCESSO','ENTREVISTA','TESTE_TECNICO','OFERTA','REPROVADO','CONTRATADO')")
     return ("WHERE " + " AND ".join(clauses) if clauses else ""), params
