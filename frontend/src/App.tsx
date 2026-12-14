@@ -10,7 +10,7 @@ const statuses: Record<Status,string> = {
 // Cada status tem um tom fixo, usado igual em todo o painel (lei da semelhança).
 const statusTone: Record<Status,string> = {
   NAO_AVALIADA: 'neutral', INTERESSE: 'info', DESCARTADA: 'muted',
-  INSCRITO: 'mint', EM_PROCESSO: 'mint', ENTREVISTA: 'warn', TESTE_TECNICO: 'warn',
+  INSCRITO: 'progress', EM_PROCESSO: 'progress', ENTREVISTA: 'warn', TESTE_TECNICO: 'warn',
   OFERTA: 'good', REPROVADO: 'bad', CONTRATADO: 'good'
 }
 const validStatuses = Object.keys(statuses) as Status[]
@@ -259,9 +259,9 @@ export default function App() {
 
   // Os cinco grupos não se sobrepõem e somam o total (fechamento + região comum).
   const funnel:[string,number,string,()=>void,boolean][]=[
-    ['Para avaliar',summary.para_avaliar,'neutral',()=>goTo('new','NAO_AVALIADA'),tab==='new'&&applStatus==='NAO_AVALIADA'],
+    ['Para avaliar',summary.para_avaliar,'accent',()=>goTo('new','NAO_AVALIADA'),tab==='new'&&applStatus==='NAO_AVALIADA'],
     ['Interesse',summary.interesse,'info',()=>goTo('new','INTERESSE'),tab==='new'&&applStatus==='INTERESSE'],
-    ['Inscrições',summary.inscricoes,'mint',()=>goTo('applied'),tab==='applied'&&!applStatus],
+    ['Inscrições',summary.inscricoes,'progress',()=>goTo('applied'),tab==='applied'&&!applStatus],
     ['Descartadas',summary.descartadas,'muted',()=>goTo('all','DESCARTADA'),tab==='all'&&applStatus==='DESCARTADA'],
     ['Expiradas',summary.expiradas,'expired',()=>goTo('expired'),tab==='expired'&&!applStatus],
   ]
@@ -445,7 +445,7 @@ export default function App() {
             {isAdmin&&<div className="quick-actions" aria-label="Ações rápidas">
               <span className="section-label">Ações rápidas</span>
               <div className="quick-grid">
-                <button className="quick tone-mint" disabled={busy||detail.status_candidatura==='INSCRITO'} onClick={()=>void save({status_candidatura:'INSCRITO'})}>✓ Me inscrevi</button>
+                <button className="quick tone-progress" disabled={busy||detail.status_candidatura==='INSCRITO'} onClick={()=>void save({status_candidatura:'INSCRITO'})}>✓ Me inscrevi</button>
                 <button className="quick tone-info" disabled={busy||detail.status_candidatura==='INTERESSE'} onClick={()=>void save({status_candidatura:'INTERESSE'})}>★ Interesse</button>
                 <button className="quick tone-muted" disabled={busy||detail.status_candidatura==='DESCARTADA'} onClick={()=>void save({status_candidatura:'DESCARTADA'})}>✕ Descartar</button>
                 <button className="quick tone-expired" disabled={busy||detail.status_disponibilidade==='EXPIRADA'} onClick={()=>void save({status_disponibilidade:'EXPIRADA'})}>⌛ Expirada</button>
