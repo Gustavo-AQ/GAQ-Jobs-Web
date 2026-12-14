@@ -424,7 +424,7 @@ export default function App() {
               <div className="detail-title">
                 <h2>{detail.cargo}</h2>
                 <p className="muted detail-sub">
-                  <span>{detail.empresa} · via {detail.fonte}</span>
+                  <span>{detail.empresa} · via {detail.fonte} ·</span>
                   <button className="id-chip" title="Copiar ID da vaga" aria-label={'Copiar ID da vaga #'+detail.id}
                     onClick={()=>navigator.clipboard.writeText('#'+detail.id).then(()=>setNotice('ID #'+detail.id+' copiado.')).catch(()=>setError('Não foi possível copiar.'))}>
                     #{detail.id}<span aria-hidden="true">⧉</span>
