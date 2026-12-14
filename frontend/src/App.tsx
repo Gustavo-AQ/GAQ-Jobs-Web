@@ -427,7 +427,7 @@ export default function App() {
                   <span>{detail.empresa} · via {detail.fonte} ·</span>
                   <button className="id-chip" title="Copiar ID da vaga" aria-label={'Copiar ID da vaga #'+detail.id}
                     onClick={()=>navigator.clipboard.writeText('#'+detail.id).then(()=>setNotice('ID #'+detail.id+' copiado.')).catch(()=>setError('Não foi possível copiar.'))}>
-                    #{detail.id}<span aria-hidden="true">⧉</span>
+                    #{detail.id}<svg className="copy-icon" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg>
                   </button>
                 </p>
               </div>
