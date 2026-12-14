@@ -17,3 +17,4 @@ vagas_*.json
 .DS_Store
 coverage/
 *.log
+*.tsbuildinfo
