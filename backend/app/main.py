@@ -175,7 +175,7 @@ def resumo(user=Depends(current_user)):
 
 
 def job_clauses(termo, modelo, contrato, aderencia_min, inicio, fim, categoria,
-                disponibilidade=None):
+                disponibilidade=None, status_candidatura=None):
     clauses, params = [], {}
     if termo:
         clauses.append("(cargo ILIKE :termo OR empresa ILIKE :termo OR fonte ILIKE :termo OR coalesce(habilidades_pedidas,'') ILIKE :termo OR coalesce(descricao,'') ILIKE :termo)")
@@ -186,6 +186,9 @@ def job_clauses(termo, modelo, contrato, aderencia_min, inicio, fim, categoria,
     if contrato:
         clauses.append("upper(tipo_contrato)=:contrato")
         params["contrato"] = contrato.upper()
+    if status_candidatura:
+        clauses.append("status_candidatura=:status_candidatura")
+        params["status_candidatura"] = status_candidatura
     if disponibilidade:
         clauses.append("status_disponibilidade=:disponibilidade")
         params["disponibilidade"] = disponibilidade
@@ -211,6 +214,7 @@ def vagas(
     modelo: Model | None = None,
     contrato: str | None = Query(None, max_length=40),
     disponibilidade: Availability | None = None,
+    status_candidatura: Status | None = None,
     aderencia_min: int | None = Query(None, ge=0, le=100),
     inicio: date | None = None, fim: date | None = None,
     categoria: Category = "all", ordenar: Sort = "recent",
@@ -221,7 +225,7 @@ def vagas(
     if inicio and fim and inicio > fim:
         raise HTTPException(422, "Data inicial maior que a final")
     where, params = job_clauses(termo.strip(), modelo, contrato, aderencia_min, inicio, fim, categoria,
-                                 disponibilidade)
+                                 disponibilidade, status_candidatura)
     ordering = {
         "recent": "primeira_coleta DESC,id DESC",
         "oldest": "primeira_coleta ASC,id ASC",

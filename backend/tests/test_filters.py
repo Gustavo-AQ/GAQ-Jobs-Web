@@ -20,3 +20,9 @@ def test_availability_filter():
     sql, params = job_clauses("", None, None, None, None, None, "all", "ATIVA")
     assert "status_disponibilidade=:disponibilidade" in sql
     assert params["disponibilidade"] == "ATIVA"
+
+
+def test_application_status_filter():
+    sql, params = job_clauses("", None, None, None, None, None, "all", None, "INSCRITO")
+    assert "status_candidatura=:status_candidatura" in sql
+    assert params["status_candidatura"] == "INSCRITO"
