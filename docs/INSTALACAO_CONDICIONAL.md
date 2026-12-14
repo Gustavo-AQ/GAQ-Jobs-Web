@@ -80,7 +80,7 @@ Crie uma nova aplicação Docker Compose no Coolify com o arquivo `/compose.stan
 
 - `db`: PostgreSQL 18 + database inicial `gaq` + volume persistente `gaq_jobs_pgdata`.
 - `migrate`: verificação/inicialização das tabelas e privilégios no banco.
-- `api`: FastAPI, aguardando o sucesso de `migrate`.
+- `jobs-api`: FastAPI, aguardando o sucesso de `migrate`.
 - `web`: Nginx/React, aguardando a saúde da API.
 
 Variáveis obrigatórias:
@@ -112,12 +112,12 @@ A senha `GAQ_DB_ADMIN_PASSWORD` do ambiente é usada na criação inicial do Pos
 
 ## 6. Diagnóstico
 
-- `migrate` termina com erro: leia logs desse container. `api` não deve iniciar.
+- `migrate` termina com erro: leia logs desse container. `jobs-api` não deve iniciar.
 - "Role ... ainda não existia": defina as variáveis de senha inicial.
 - "Tipo divergente": schema incompatível; não alterar dados até revisar migração.
 - "Arquivo versionado alterado": crie uma migração nova, não sobrescreva SQL antigo.
-- `api` unhealthy: verifique URL da role `gaq_jobs_web`, credenciais, rede Docker e endpoint `/healthz`.
-- `web` com 502: verifique se `api` está saudável.
+- `jobs-api` unhealthy: verifique URL da role `gaq_jobs_web`, credenciais, rede Docker e endpoint `/healthz`.
+- `web` com 502: verifique se `jobs-api` está saudável.
 - Altere login/segredo sempre sem colocá-los no Git ou em logs.
 
 ## 7. Referências

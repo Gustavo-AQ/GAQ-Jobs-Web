@@ -1,6 +1,6 @@
 # Aplicacao web usa o PostgreSQL gaq ja existente. Nenhum DB e criado aqui.
 services:
-  api:
+  jobs-api:
     build:
       context: ./backend
     restart: unless-stopped
@@ -24,7 +24,7 @@ services:
     build:
       context: ./frontend
     depends_on:
-      api:
+      jobs-api:
         condition: service_healthy
     restart: unless-stopped
     networks:

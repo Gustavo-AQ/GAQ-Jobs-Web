@@ -18,7 +18,7 @@ services:
     networks:
       - coolify
 
-  api:
+  jobs-api:
     build:
       context: ./backend
     depends_on:
@@ -45,7 +45,7 @@ services:
     build:
       context: ./frontend
     depends_on:
-      api:
+      jobs-api:
         condition: service_healthy
     restart: unless-stopped
     networks:

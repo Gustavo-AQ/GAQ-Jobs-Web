@@ -62,7 +62,7 @@ Esse compose cria PostgreSQL 18 e o database gaq, executando SQLs apenas quando 
    - SESSION_SECRET = valor de openssl rand -hex 32
    - SESSION_HOURS = 72 (opcional)
 5. Configure o domínio HTTPS jobs.gaqtech.dev no serviço web, porta interna 80.
-6. Nunca abra a API ou PostgreSQL usando ports; web fala com api pela rede Docker.
+6. Nunca abra a API ou PostgreSQL usando ports; web fala com jobs-api pela rede Docker. O nome é único de propósito: a rede `coolify` é compartilhada com outros projetos, e um nome genérico como `api` pode ser resolvido para o container de outro projeto.
 7. Faça Deploy e confira os health checks.
 
 O backend está na rede Docker coolify para alcançar o PostgreSQL existente. O hostname correto é o mesmo usado na rede interna pelos demais containers, se alcançável nessa rede. Não use coolify-db.
@@ -75,7 +75,7 @@ Com terminal interativo do container API:
 
 Ou via Docker Compose local:
 
-    docker compose exec api python -m app.create_admin --email SEU_EMAIL
+    docker compose exec jobs-api python -m app.create_admin --email SEU_EMAIL
 
 Informe a senha somente no prompt, nunca em argumentos, env ou Git.
 
