@@ -418,13 +418,18 @@ export default function App() {
           {!detail?<p className="muted detail-empty">Selecione uma vaga para ver os detalhes.</p>:<>
             <div className="sheet-bar">
               <button className="back-button" onClick={closeSheet} aria-label="Voltar para a lista">‹ Voltar</button>
-              <span className="sheet-id">#{detail.id}</span>
             </div>
 
             <div className="detail-head">
               <div className="detail-title">
                 <h2>{detail.cargo}</h2>
-                <p className="muted">{detail.empresa} · via {detail.fonte}</p>
+                <p className="muted detail-sub">
+                  <span>{detail.empresa} · via {detail.fonte}</span>
+                  <button className="id-chip" title="Copiar ID da vaga" aria-label={'Copiar ID da vaga #'+detail.id}
+                    onClick={()=>navigator.clipboard.writeText('#'+detail.id).then(()=>setNotice('ID #'+detail.id+' copiado.')).catch(()=>setError('Não foi possível copiar.'))}>
+                    #{detail.id}<span aria-hidden="true">⧉</span>
+                  </button>
+                </p>
               </div>
               <Score value={detail.aderencia} />
             </div>
