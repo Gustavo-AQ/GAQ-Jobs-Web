@@ -8,7 +8,8 @@ const statuses: Record<Status,string> = {
   REPROVADO: 'Reprovado', CONTRATADO: 'Contratado'
 }
 const validStatuses = Object.keys(statuses) as Status[]
-const emptySummary: Resumo = { total:0, para_avaliar:0, inscricoes:0, entrevistas:0 }
+const emptySummary: Resumo = { total:0, para_avaliar:0, interesse:0, inscricoes:0, entrevistas:0, descartadas:0, expiradas:0 }
+const availabilities: Record<string,string> = { ATIVA:'Ativa', EXPIRADA:'Expirada', DESCONHECIDA:'Desconhecida' }
 
 function dateOnly(value:Date) {
   return [value.getFullYear(), String(value.getMonth()+1).padStart(2,'0'), String(value.getDate()).padStart(2,'0')].join('-')
@@ -92,6 +93,7 @@ export default function App() {
   const [detail,setDetail]=useState<Vaga|null>(null)
   const [history,setHistory]=useState<Registro[]>([])
   const [editStatus,setEditStatus]=useState<Status>('NAO_AVALIADA')
+  const [editAvail,setEditAvail]=useState('DESCONHECIDA')
   const [editNotes,setEditNotes]=useState('')
   const [busy,setBusy]=useState(false)
   const [loading,setLoading]=useState(false)
@@ -150,7 +152,7 @@ export default function App() {
       request<{historico:Registro[]}>('/api/v1/vagas/'+selectedId+'/historico')
     ]).then(([v,h])=>{
       if(!active)return
-      setDetail(v);setHistory(h.historico);setEditStatus(v.status_candidatura)
+      setDetail(v);setHistory(h.historico);setEditStatus(v.status_candidatura);setEditAvail(v.status_disponibilidade)
       setEditNotes(v.observacoes??'');setNotice('')
     }).catch(e=>{if(active)setError(e instanceof Error?e.message:'Falha ao carregar detalhes')})
     return ()=>{active=false}
@@ -169,7 +171,7 @@ export default function App() {
     try {
       await request('/api/v1/vagas/'+detail.id,{
         method:'PATCH', body:JSON.stringify({
-          status_candidatura:editStatus, observacoes:editNotes
+          status_candidatura:editStatus, status_disponibilidade:editAvail, observacoes:editNotes
         })
       },auth.csrf_token)
       setNotice('Alterações salvas no PostgreSQL.')
@@ -212,7 +214,7 @@ export default function App() {
         <span className="version-badge">GAQ CLOUD</span>
       </header>
       <section className="stats">
-        {[['Total de vagas',summary.total],['Para avaliar',summary.para_avaliar],['Inscrições',summary.inscricoes],['Entrevistas',summary.entrevistas]].map(([label,value])=>
+        {[['Total de vagas',summary.total],['Para avaliar',summary.para_avaliar],['Interesse',summary.interesse],['Inscrições',summary.inscricoes],['Entrevistas',summary.entrevistas],['Descartadas',summary.descartadas],['Expiradas (sem inscrição)',summary.expiradas]].map(([label,value])=>
           <div className="stat" key={label}><span>{label}</span><strong>{value}</strong></div>
         )}
       </section>
@@ -302,7 +304,7 @@ export default function App() {
               <dt>Localização</dt><dd>{[detail.cidade,detail.uf,detail.pais].filter(Boolean).join(', ')||'Não informado'}</dd>
               <dt>Aderência</dt><dd className="match">{detail.aderencia===null?'Não calculada':detail.aderencia+'%'}</dd>
               <dt>Coleta</dt><dd>{formatDate(detail.primeira_coleta)}</dd>
-              <dt>Disponibilidade</dt><dd>{detail.status_disponibilidade}</dd>
+              <dt>Disponibilidade</dt><dd>{availabilities[detail.status_disponibilidade]??detail.status_disponibilidade}</dd>
             </dl>
             <div className="rule"/>
             <h3>Habilidades</h3><p className="copy-text">{detail.habilidades_pedidas||'Não informadas'}</p>
@@ -312,6 +314,11 @@ export default function App() {
             <label className="editor-label">Status da candidatura
               <select disabled={auth.usuario.papel!=='ADMIN'} value={editStatus} onChange={e=>setEditStatus(e.target.value as Status)}>
                 {validStatuses.map(s=><option key={s} value={s}>{statuses[s]}</option>)}
+              </select>
+            </label>
+            <label className="editor-label">Disponibilidade da vaga
+              <select disabled={auth.usuario.papel!=='ADMIN'} value={editAvail} onChange={e=>setEditAvail(e.target.value)}>
+                {Object.entries(availabilities).map(([v,l])=><option key={v} value={v}>{l}</option>)}
               </select>
             </label>
             <label className="editor-label">Observações pessoais

@@ -17,7 +17,10 @@ export interface Vaga {
   data_inscricao?:string|null; observacoes?:string|null
 }
 export interface Lista { vagas:Vaga[]; total:number; limite:number; offset:number }
-export interface Resumo { total:number; para_avaliar:number; inscricoes:number; entrevistas:number }
+export interface Resumo {
+  total:number; para_avaliar:number; interesse:number; inscricoes:number
+  entrevistas:number; descartadas:number; expiradas:number
+}
 export interface Registro {
   id:number; tipo:string; status_anterior:string|null; status_novo:string;
   alterado_em:string; alterado_por:string; observacao:string|null

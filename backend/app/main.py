@@ -34,6 +34,7 @@ class LoginPayload(BaseModel):
 
 class UpdatePayload(BaseModel):
     status_candidatura: Status | None = None
+    status_disponibilidade: Availability | None = None
     observacoes: str | None = Field(default=None, max_length=5000)
 
 
@@ -164,7 +165,13 @@ def resumo(user=Depends(current_user)):
     with engine().connect() as conn:
         row = conn.execute(text("""
             SELECT count(*) AS total,
-              count(*) FILTER(WHERE status_candidatura='NAO_AVALIADA') AS para_avaliar,
+              count(*) FILTER(WHERE status_candidatura='NAO_AVALIADA'
+                AND status_disponibilidade<>'EXPIRADA') AS para_avaliar,
+              count(*) FILTER(WHERE status_candidatura='INTERESSE'
+                AND status_disponibilidade<>'EXPIRADA') AS interesse,
+              count(*) FILTER(WHERE status_candidatura='DESCARTADA') AS descartadas,
+              count(*) FILTER(WHERE status_candidatura IN ('NAO_AVALIADA','INTERESSE')
+                AND status_disponibilidade='EXPIRADA') AS expiradas,
               count(*) FILTER(WHERE status_candidatura IN (
                 'INSCRITO','EM_PROCESSO','ENTREVISTA','TESTE_TECNICO',
                 'OFERTA','REPROVADO','CONTRATADO')) AS inscricoes,
@@ -202,7 +209,8 @@ def job_clauses(termo, modelo, contrato, aderencia_min, inicio, fim, categoria,
         clauses.append("timezone('America/Sao_Paulo',primeira_coleta)::date<=:fim")
         params["fim"] = fim
     if categoria == "new":
-        clauses.append("status_candidatura IN ('NAO_AVALIADA','INTERESSE')")
+        clauses.append("status_candidatura IN ('NAO_AVALIADA','INTERESSE') "
+                       "AND status_disponibilidade<>'EXPIRADA'")
     if categoria == "applied":
         clauses.append("status_candidatura IN ('INSCRITO','EM_PROCESSO','ENTREVISTA','TESTE_TECNICO','OFERTA','REPROVADO','CONTRATADO')")
     return ("WHERE " + " AND ".join(clauses) if clauses else ""), params
@@ -270,11 +278,12 @@ def historico(vaga_id: int, user=Depends(current_user)):
 
 @app.patch("/api/v1/vagas/{vaga_id}")
 def atualizar(vaga_id: int, body: UpdatePayload, user=Depends(admin_with_csrf)):
-    if body.status_candidatura is None and body.observacoes is None:
-        raise HTTPException(422, "Informe status_candidatura ou observacoes")
+    if (body.status_candidatura is None and body.status_disponibilidade is None
+            and body.observacoes is None):
+        raise HTTPException(422, "Informe status_candidatura, status_disponibilidade ou observacoes")
     with engine().begin() as conn:
         old = conn.execute(text("""
-            SELECT status_candidatura FROM empregos.vagas WHERE id=:id FOR UPDATE
+            SELECT status_candidatura,status_disponibilidade FROM empregos.vagas WHERE id=:id FOR UPDATE
         """), {"id": vaga_id}).mappings().first()
         if old is None:
             raise HTTPException(404, "Vaga nao encontrada")
@@ -291,6 +300,16 @@ def atualizar(vaga_id: int, body: UpdatePayload, user=Depends(admin_with_csrf)):
                     atualizado_em=now()
                 WHERE id=:id
             """), {"status": body.status_candidatura, "id": vaga_id})
+        if (body.status_disponibilidade
+                and body.status_disponibilidade != old["status_disponibilidade"]):
+            conn.execute(text("SELECT set_config('empregos.actor',:actor,true)"),
+                         {"actor": "gaq_jobs_web:" + user["email"][:150]})
+            conn.execute(text("SELECT set_config('empregos.obs',:obs,true)"),
+                         {"obs": "Disponibilidade atualizada manualmente no painel web"})
+            conn.execute(text("""
+                UPDATE empregos.vagas SET status_disponibilidade=:disp,atualizado_em=now()
+                WHERE id=:id
+            """), {"disp": body.status_disponibilidade, "id": vaga_id})
         if body.observacoes is not None:
             conn.execute(text("""
                 UPDATE empregos.vagas SET observacoes=:notes,atualizado_em=now()

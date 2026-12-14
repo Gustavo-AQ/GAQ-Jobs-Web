@@ -9,6 +9,7 @@ def test_filters_with_parameters():
     assert params["modelo"] == "REMOTO"
     assert params["aderencia_min"] == 80
     assert "NAO_AVALIADA" in sql
+    assert "<>'EXPIRADA'" in sql
 
 
 def test_empty_filters():
