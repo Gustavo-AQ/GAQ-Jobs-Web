@@ -183,6 +183,10 @@ def resumo(user=Depends(current_user)):
 
 def job_clauses(termo, modelo, contrato, aderencia_min, inicio, fim, categoria,
                 disponibilidade=None, status_candidatura=None):
+    # "#134" busca a vaga pelo ID e ignora os demais filtros e abas.
+    por_id = re.fullmatch(r"#\s*(\d{1,12})", (termo or "").strip())
+    if por_id:
+        return "WHERE id=:vaga_id", {"vaga_id": int(por_id.group(1))}
     clauses, params = [], {}
     if termo:
         clauses.append("(cargo ILIKE :termo OR empresa ILIKE :termo OR fonte ILIKE :termo OR coalesce(habilidades_pedidas,'') ILIKE :termo OR coalesce(descricao,'') ILIKE :termo)")
