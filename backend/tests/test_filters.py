@@ -33,3 +33,14 @@ def test_expired_category_matches_summary_bucket():
     sql, _ = job_clauses("", None, None, None, None, None, "expired")
     assert "status_disponibilidade='EXPIRADA'" in sql
     assert "'NAO_AVALIADA','INTERESSE'" in sql
+
+
+def test_search_by_id_ignores_other_filters():
+    sql, params = job_clauses("#134", "REMOTO", "CLT", 80, None, None, "applied", "ATIVA", "INSCRITO")
+    assert sql == "WHERE id=:vaga_id"
+    assert params == {"vaga_id": 134}
+
+
+def test_hash_with_text_is_normal_search():
+    sql, params = job_clauses("#python", None, None, None, None, None, "all")
+    assert ":termo" in sql and "vaga_id" not in params

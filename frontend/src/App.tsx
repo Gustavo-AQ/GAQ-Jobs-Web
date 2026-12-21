@@ -330,7 +330,7 @@ export default function App() {
       <section className="filters" aria-label="Filtros">
         <div className="search">
           <span className="search-icon" aria-hidden="true">⌕</span>
-          <input type="search" aria-label="Buscar vagas" placeholder="Cargo, empresa ou tecnologia" value={term} onChange={e=>filterChanged(setTerm,e.target.value)} />
+          <input type="search" aria-label="Buscar vagas" placeholder="Cargo, empresa ou #ID da vaga" value={term} onChange={e=>filterChanged(setTerm,e.target.value)} />
           <button className={'filter-toggle'+(filtersOpen?' open':'')} type="button" aria-expanded={filtersOpen} aria-controls="gaq-filter-fields" onClick={()=>setFiltersOpen(v=>!v)}>
             <span aria-hidden="true">☰</span><span className="filter-toggle-label">Filtros</span>{advancedCount>0&&<span className="count-pill">{advancedCount}</span>}
           </button>
